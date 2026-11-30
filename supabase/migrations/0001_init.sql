@@ -2,7 +2,7 @@
 -- Mirrors src/lib/ast.ts. Recipe bodies stay as jsonb (they're validated by
 -- the zod schema on the way in); the graph structure is relational.
 
-create extension if not exists vector;
+create extension if not exists vector with schema extensions;
 
 create table repositories (
   id          uuid primary key default gen_random_uuid(),
@@ -26,7 +26,7 @@ create table commits (
   baked_on      date,
   committed_at  timestamptz not null default now(),
   -- 8 flavor axes + 4 structural ratios, see src/lib/flavor.ts
-  flavor        vector(12),
+  flavor        extensions.vector(12),
   primary key (repository_id, hash)
 );
 
@@ -49,16 +49,16 @@ create table branches (
   foreign key (repository_id, tip_hash) references commits (repository_id, hash) on delete cascade
 );
 
-create index commits_flavor_idx on commits using hnsw (flavor vector_cosine_ops);
+create index commits_flavor_idx on commits using hnsw (flavor extensions.vector_cosine_ops);
 create index commits_repo_committed_idx on commits (repository_id, committed_at desc);
 create index commit_parents_parent_idx on commit_parents (repository_id, parent_hash);
 create index branches_tip_idx on branches (repository_id, tip_hash);
 
 -- nearest bakes by flavor, across everything the user owns
-create or replace function similar_bakes(target vector(12), max_results int default 6)
+create or replace function similar_bakes(target extensions.vector(12), max_results int default 6)
 returns table (repository_id uuid, hash text, similarity float)
 language sql stable
-set search_path = public
+set search_path = public, extensions
 as $$
   select c.repository_id, c.hash, 1 - (c.flavor <=> target) as similarity
   from commits c
