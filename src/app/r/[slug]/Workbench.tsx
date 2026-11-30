@@ -8,6 +8,7 @@ import type { Recipe, Repo } from "@/lib/ast";
 import { longDate, minutes } from "@/lib/format";
 import { short } from "@/lib/hash";
 import {
+  DEFAULT_BRANCH,
   checkout,
   cherryPickComponent,
   commit,
@@ -19,32 +20,29 @@ import {
   workingTree,
 } from "@/lib/repo";
 import { useLibrary } from "@/lib/store";
-import { Flag, Stamp } from "@/components/Tag";
-import { DiffView, type Ref } from "@/components/workbench/DiffView";
-import { LineageRail } from "@/components/workbench/LineageRail";
-import { RatioSheet } from "@/components/workbench/RatioSheet";
-import { BranchBox, CommitBox, GraftBox, ScaleBox, StampBox } from "@/components/workbench/SidePanel";
-
-type Tab = "sheet" | "diff";
+import { CardTag, Stamp } from "@/components/Tag";
+import { BakeCheck, KitchenCheck } from "@/components/recipe/Checks";
+import { MathMirror } from "@/components/recipe/MathMirror";
+import { Receipt, resolveRef, type Ref } from "@/components/recipe/Receipt";
+import { Sheet } from "@/components/recipe/Sheet";
+import { Stage } from "@/components/recipe/Stage";
 
 export function Workbench({ slug }: { slug: string }) {
   const { repo: get, update, remove, library, ready } = useLibrary();
   const repo = get(slug);
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("sheet");
-  const [viewing, setViewing] = useState<string | undefined>();
-  const [from, setFrom] = useState<Ref>("branch:main");
-  const [to, setTo] = useState<Ref>("working");
-  const [showSame, setShowSame] = useState(false);
-  const [toast, setToast] = useState<string>();
+  const [viewing, setViewing] = useState<string>();
+  const [comparing, setComparing] = useState(false);
+  const [base, setBase] = useState<Ref>("branch:main");
+  const [note, setNote] = useState<string>();
 
   if (!repo) {
     return (
-      <div className="slip mx-auto max-w-md p-10 text-center">
-        <p className="font-serif text-3xl">{ready ? "not in the case" : "…"}</p>
+      <div className="py-24 text-center">
+        <p className="font-serif text-5xl italic">{ready ? "not on the table" : "…"}</p>
         {ready && (
-          <Link href="/" className="label mt-3 inline-block text-oxblood underline">
-            back to the vitrine
+          <Link href="/" className="font-hand mt-4 inline-block text-[22px] text-cobalt">
+            back to the counter
           </Link>
         )}
       </div>
@@ -52,8 +50,8 @@ export function Workbench({ slug }: { slug: string }) {
   }
 
   const say = (t: string) => {
-    setToast(t);
-    window.setTimeout(() => setToast(undefined), 2600);
+    setNote(t);
+    window.setTimeout(() => setNote(undefined), 2600);
   };
   const run = (fn: (r: Repo) => Repo, msg?: string) => {
     try {
@@ -69,171 +67,150 @@ export function Workbench({ slug }: { slug: string }) {
   const recipe: Recipe = viewed ? viewed.recipe : workingTree(repo);
   const readOnly = !!viewed;
   const head = headCommit(repo);
-
   const edit = (fn: (r: Recipe) => Recipe) => {
-    if (readOnly) return;
-    update(slug, (r) => ({ ...r, draft: fn(workingTree(r)) }));
+    if (!readOnly) update(slug, (r) => ({ ...r, draft: fn(workingTree(r)) }));
   };
+  const switchTo = (b: string) => {
+    if (dirty && !window.confirm("there are unbaked changes on this branch. switch anyway?")) return;
+    setViewing(undefined);
+    run((r) => checkout(r, b));
+  };
+  const totalTime = recipe.components.flatMap((c) => c.steps).reduce((n, s) => n + (s.duration_min ?? 0), 0);
+  // compare against main, or against the last bake if we're already on main
+  const defaultBase = repo.head === DEFAULT_BRANCH ? head.parents[0] ?? "branch:main" : "branch:main";
+  const baseRecipe = comparing ? resolveRef(repo, base) : undefined;
 
   return (
     <div>
       {/* header */}
-      <section className="mb-6 flex flex-wrap items-end gap-5">
-        <div className="min-w-0 flex-1">
-          <Link href="/" className="label text-ink/45 hover:text-oxblood">
-            ← la vitrine
-          </Link>
-          {readOnly ? (
-            <h1 className="font-serif text-[56px] leading-[0.9] sm:text-[76px]">{recipe.title}</h1>
-          ) : (
-            <input
-              value={recipe.title}
-              onChange={(e) => edit((r) => ({ ...r, title: e.target.value }))}
-              className="block w-full bg-transparent font-serif text-[56px] leading-[0.95] outline-none focus:bg-card sm:text-[76px]"
-              aria-label="title"
-            />
-          )}
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Flag tone="ox" tilt={-1.5}>{repo.head}</Flag>
-            <Flag tilt={1}>{short(head.hash)}</Flag>
-            {recipe.yield && <Flag tilt={-0.8}>{recipe.yield}</Flag>}
-            {dirty && <Flag tone="forest" tilt={1.4}>uncommitted</Flag>}
-            <span className="label text-ink/45">
-              {recipe.components.length} components · {minutes(recipe.components.flatMap((c) => c.steps).reduce((n, s) => n + (s.duration_min ?? 0), 0))} start to finish
-            </span>
-          </div>
+      <section className="relative">
+        <Link href="/" className="font-serif text-[17px] italic text-muted hover:text-ink">
+          ← the counter
+        </Link>
+        {readOnly ? (
+          <h1 className="mt-2 font-serif text-[56px] leading-[0.92] tracking-[-0.015em] sm:text-[84px]">{recipe.title}</h1>
+        ) : (
+          <input
+            value={recipe.title}
+            onChange={(e) => edit((r) => ({ ...r, title: e.target.value }))}
+            className="mt-2 block w-full bg-transparent font-serif text-[56px] leading-[0.92] tracking-[-0.015em] outline-none sm:text-[84px]"
+            aria-label="title"
+          />
+        )}
+        <div className="mt-6 flex flex-wrap items-end gap-x-4 gap-y-5">
+          <CardTag tilt={-3} tone="cobalt">
+            {repo.head}
+          </CardTag>
+          <CardTag tilt={2}>{short(head.hash)}</CardTag>
+          {recipe.yield && <CardTag tilt={-1.5}>{recipe.yield}</CardTag>}
+          {totalTime > 0 && <CardTag tilt={2.5}>{minutes(totalTime)} start to finish</CardTag>}
+          <button
+            onClick={() => {
+              if (!comparing) setBase(defaultBase);
+              setComparing(!comparing);
+            }}
+            className="btn-quiet ml-auto"
+            aria-expanded={comparing}
+          >
+            {comparing ? "fold it away" : repo.head === DEFAULT_BRANCH ? "compare with the last bake" : "compare with main"}
+          </button>
         </div>
-        {repo.stamp && <Stamp kind={repo.stamp} className="h-24 w-24 shrink-0" />}
+        {repo.stamp && <Stamp kind={repo.stamp} color="#23468C" className="absolute right-0 top-0 hidden h-28 w-28 sm:block" />}
       </section>
 
-      {viewed && (
-        <div className="mb-5 flex flex-wrap items-center gap-3 border border-oxblood/30 bg-oxblood/5 px-4 py-2.5">
-          <span className="label text-oxblood">viewing {short(viewed.hash)}</span>
-          <span className="text-[15px] italic">“{viewed.message}” — {longDate(viewed.date)}</span>
-          {viewed.tasting && (
-            <span className="text-[14px] text-ink/70">
-              <span className="font-serif italic text-lg text-oxblood">notes</span> {viewed.tasting.notes} ({viewed.tasting.crumb_score}/5)
-            </span>
-          )}
-          <span className="ml-auto flex gap-2">
-            <button
-              onClick={() => {
-                setFrom(viewed.hash);
-                setTo("working");
-                setTab("diff");
-                setViewing(undefined);
-              }}
-              className="btn-line"
-            >
-              diff vs working
-            </button>
-            <button
-              onClick={() => {
-                const name = window.prompt("new branch from this bake:", `from-${short(viewed.hash)}`);
-                if (name) {
-                  run((r) => createBranch({ ...r, draft: undefined }, name, viewed.hash), `forked ${name}`);
-                  setViewing(undefined);
-                }
-              }}
-              className="btn-line"
-            >
-              fork here
-            </button>
-            <button onClick={() => setViewing(undefined)} className="btn-ox">
-              back to {repo.head}
-            </button>
-          </span>
+      <AnimatePresence>
+        {comparing && (
+          <motion.div
+            key="receipt"
+            initial={{ height: 0 }}
+            animate={{ height: "auto" }}
+            exit={{ height: 0, transition: { delay: 0.25 } }}
+            className="overflow-hidden"
+          >
+            <div className="py-10">
+              <Receipt repo={repo} base={base} setBase={setBase} current={recipe} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* the table */}
+      <section className="mt-12 grid items-start gap-12 lg:grid-cols-[300px_1fr_300px] lg:gap-8">
+        <div className="order-2 lg:order-1 lg:pt-10">
+          <MathMirror recipe={recipe} edit={edit} readOnly={readOnly} />
         </div>
-      )}
-
-      <div className="grid gap-6 lg:grid-cols-[230px_minmax(0,1fr)_300px]">
-        {/* lineage */}
-        <aside className="order-2 lg:order-1">
-          <p className="label mb-2 text-ink/45">lineage</p>
-          <div className="max-h-[70vh] overflow-y-auto overflow-x-hidden pr-1">
-            <LineageRail repo={repo} dirty={dirty} selected={viewing} onSelect={(h) => setViewing(h === viewing ? undefined : h)} />
-          </div>
-        </aside>
-
-        {/* centre sheet */}
-        <div className="order-1 min-w-0 lg:order-2">
-          <div className="mb-4 flex gap-1 border-b border-ink/15">
-            {(["sheet", "diff"] as Tab[]).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`label -mb-px border-b-2 px-3 py-2 ${tab === t ? "border-oxblood text-oxblood" : "border-transparent text-ink/50 hover:text-ink"}`}
-              >
-                {t === "sheet" ? "recipe" : "diff"}
-              </button>
-            ))}
-          </div>
-          {tab === "sheet" ? (
-            <RatioSheet recipe={recipe} edit={edit} readOnly={readOnly} />
-          ) : (
-            <DiffView repo={repo} from={from} to={to} setFrom={setFrom} setTo={setTo} showSame={showSame} setShowSame={setShowSame} />
+        <div className="order-1 lg:order-2">
+          <Stage repo={repo} title={recipe.title} dirty={dirty} viewing={viewing} onView={setViewing} onCheckout={switchTo} />
+          {viewed && (
+            <div className="mt-6 text-center">
+              <p className="font-hand text-[22px] text-cobalt">
+                looking back at {short(viewed.hash)}, {longDate(viewed.date)}
+              </p>
+              <div className="mt-2 flex justify-center gap-5">
+                <button
+                  onClick={() => {
+                    const name = window.prompt("name the new branch", `from-${short(viewed.hash)}`);
+                    if (name) {
+                      run((r) => createBranch({ ...r, draft: undefined }, name, viewed.hash), `forked ${name}`);
+                      setViewing(undefined);
+                    }
+                  }}
+                  className="font-serif text-[17px] italic underline decoration-brass underline-offset-4"
+                >
+                  fork from here
+                </button>
+                <button onClick={() => setViewing(undefined)} className="font-serif text-[17px] italic underline decoration-brass underline-offset-4">
+                  back to the plate
+                </button>
+              </div>
+            </div>
           )}
         </div>
-
-        {/* controls */}
-        <aside className="order-3 space-y-4">
-          <ScaleBox recipe={recipe} edit={edit} readOnly={readOnly} />
+        <div className="order-3 lg:pt-16">
           {!readOnly && (
-            <CommitBox
+            <BakeCheck
               repo={repo}
               dirty={dirty}
-              onCommit={(msg, tasting) =>
+              onLog={(msg, tasting) =>
                 run(
                   (r) =>
                     commit(r, msg || (isDirty(r) ? "tweaks" : "rebake"), {
                       tasting: tasting && { ...tasting, baked_on: new Date().toISOString().slice(0, 10) },
                     }),
-                  "committed",
+                  "baked",
                 )
               }
-              onDiscard={() => run((r) => ({ ...r, draft: undefined }), "changes discarded")}
+              onDiscard={() => run((r) => ({ ...r, draft: undefined }), "scrapped")}
             />
           )}
-          <BranchBox
-            repo={repo}
-            dirty={dirty}
-            onBranch={(name) => run((r) => createBranch(r, name), `now on ${name}`)}
-            onCheckout={(b) => {
-              if (dirty && !window.confirm("you have uncommitted changes. switch anyway?")) return;
-              setViewing(undefined);
-              run((r) => checkout(r, b), `now on ${b}`);
-            }}
-            onMerge={(b) => run((r) => merge(r, b), `merged ${b}`)}
-            onDelete={(b) => window.confirm(`delete branch ${b}?`) && run((r) => deleteBranch(r, b), `deleted ${b}`)}
-          />
-          {!readOnly && (
-            <GraftBox
-              repo={repo}
-              library={library.repos}
-              onGraft={(src, hash, comp) => {
-                const source = library.repos.find((r) => r.slug === src);
-                if (source) run((r) => cherryPickComponent(r, source, hash, comp), "grafted");
-              }}
-            />
-          )}
-          <StampBox
-            repo={repo}
-            onStamp={(stamp) => update(slug, (r) => ({ ...r, stamp }))}
-            onDelete={() => {
-              remove(slug);
-              router.push("/");
-            }}
-          />
-        </aside>
-      </div>
+        </div>
+      </section>
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center">
+      <section className="mt-20 grid items-start gap-12 lg:grid-cols-[1fr_300px] lg:gap-10">
+        <Sheet recipe={recipe} base={baseRecipe} readOnly={readOnly} edit={edit} />
+        <KitchenCheck
+          repo={repo}
+          library={library.repos}
+          onFork={(name) => run((r) => createBranch(r, name), `now on ${name}`)}
+          onMerge={(b) => run((r) => merge(r, b), `folded ${b} in`)}
+          onDeleteBranch={(b) => window.confirm(`put away ${b}?`) && run((r) => deleteBranch(r, b), `put away ${b}`)}
+          onGraft={(src, hash, comp) => {
+            const source = library.repos.find((r) => r.slug === src);
+            if (source) run((r) => cherryPickComponent(r, source, hash, comp), "borrowed");
+          }}
+          onStamp={(stamp) => update(slug, (r) => ({ ...r, stamp }))}
+          onDelete={() => {
+            remove(slug);
+            router.push("/");
+          }}
+        />
+      </section>
+
+      <div className="pointer-events-none fixed inset-x-0 bottom-8 z-50 flex justify-center">
         <AnimatePresence>
-          {toast && (
-            <motion.div initial={{ y: 40, opacity: 0, rotate: -2 }} animate={{ y: 0, opacity: 1, rotate: -1 }} exit={{ y: 40, opacity: 0 }}>
-              <Flag tone="ox">
-                {toast}
-              </Flag>
+          {note && (
+            <motion.div initial={{ y: 30, opacity: 0, rotate: -3 }} animate={{ y: 0, opacity: 1, rotate: -1.5 }} exit={{ y: 30, opacity: 0 }}>
+              <CardTag tone="cobalt">{note}</CardTag>
             </motion.div>
           )}
         </AnimatePresence>

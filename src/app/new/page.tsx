@@ -7,8 +7,9 @@ import { uid } from "@/lib/hash";
 import { ingestText } from "@/lib/ingest";
 import { initRepo } from "@/lib/repo";
 import { uniqueSlug, useLibrary } from "@/lib/store";
-import { RatioSheet } from "@/components/workbench/RatioSheet";
-import { ScaleBox } from "@/components/workbench/SidePanel";
+import { Parchment } from "@/components/objects/Paper";
+import { MathMirror } from "@/components/recipe/MathMirror";
+import { Sheet } from "@/components/recipe/Sheet";
 
 type Mode = "paste" | "link" | "blank";
 
@@ -77,52 +78,56 @@ export default function NewRecipe() {
 
   return (
     <div>
-      <section className="mb-6">
-        <p className="label text-oxblood">from the notebook</p>
-        <h1 className="mt-2 font-serif text-[64px] leading-[0.9] sm:text-[84px]">new recipe</h1>
-        <p className="mt-2 max-w-xl text-ink/70">
-          paste a recipe or a link. cups and spoons become grams, everything gets a baker&apos;s percentage, and it lands as the
-          first commit on <span className="font-cond text-[13px]">main</span>.
+      <section className="max-w-2xl">
+        <p className="label text-cobalt">from the notebook</p>
+        <h1 className="mt-4 font-serif text-[62px] leading-[0.92] tracking-[-0.015em] sm:text-[88px]">
+          a new <span className="italic">bake</span>
+        </h1>
+        <p className="mt-5 font-serif text-[21px] leading-snug text-ink/80">
+          paste a recipe or a link. cups and spoons turn into grams, everything gets a baker&apos;s percentage, and it goes on the
+          table as the first bake on main.
         </p>
       </section>
 
-      <div className="mb-4 flex gap-1 border-b border-ink/15">
+      <div className="mt-10 flex gap-7">
         {(["paste", "link", "blank"] as Mode[]).map((m) => (
           <button
             key={m}
             onClick={() => setMode(m)}
-            className={`label -mb-px border-b-2 px-3 py-2 ${mode === m ? "border-oxblood text-oxblood" : "border-transparent text-ink/50 hover:text-ink"}`}
+            className={`font-serif text-[20px] italic transition-colors ${mode === m ? "text-ink underline decoration-brass underline-offset-[6px]" : "text-muted hover:text-ink"}`}
           >
-            {m === "paste" ? "paste text" : m === "link" ? "from a link" : "start blank"}
+            {m === "paste" ? "paste it in" : m === "link" ? "from a link" : "a blank page"}
           </button>
         ))}
       </div>
 
-      <div className="slip mb-8 p-4 sm:p-5">
+      <div className="mt-8 max-w-3xl">
         {mode === "paste" && (
-          <>
-            <textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              rows={12}
-              placeholder={EXAMPLE}
-              className="field font-cond text-[13px] leading-relaxed"
-            />
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button className="btn-ox" disabled={!text.trim()} onClick={() => parse(text)}>
-                read it
-              </button>
-              <button
-                className="btn-line"
-                onClick={() => {
-                  setText(EXAMPLE);
-                  parse(EXAMPLE);
-                }}
-              >
-                try the madeleines
-              </button>
+          <Parchment seed={5} tilt={-0.6}>
+            <div className="px-8 pb-8 pt-10 sm:px-12">
+              <textarea
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                rows={12}
+                placeholder={EXAMPLE}
+                className="w-full resize-y bg-transparent font-hand text-[21px] leading-[1.35] outline-none placeholder:text-ink/30"
+              />
+              <div className="mt-4 flex flex-wrap items-center gap-5">
+                <button className="btn-brass" disabled={!text.trim()} onClick={() => parse(text)}>
+                  read it
+                </button>
+                <button
+                  className="font-serif text-[18px] italic text-muted underline decoration-brass/0 underline-offset-4 hover:text-ink hover:decoration-brass"
+                  onClick={() => {
+                    setText(EXAMPLE);
+                    parse(EXAMPLE);
+                  }}
+                >
+                  or try the madeleines
+                </button>
+              </div>
             </div>
-          </>
+          </Parchment>
         )}
         {mode === "link" && (
           <form
@@ -130,17 +135,17 @@ export default function NewRecipe() {
               e.preventDefault();
               fetchUrl();
             }}
-            className="flex flex-col gap-2 sm:flex-row"
+            className="flex flex-col gap-4 sm:flex-row sm:items-end"
           >
-            <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" className="field font-cond text-[13px]" />
-            <button className="btn-ox shrink-0" disabled={!url.trim() || busy}>
-              {busy ? "reading…" : "fetch"}
+            <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" className="field text-[22px]" />
+            <button className="btn-brass shrink-0" disabled={!url.trim() || busy}>
+              {busy ? "reading…" : "fetch it"}
             </button>
           </form>
         )}
         {mode === "blank" && (
           <button
-            className="btn-ox"
+            className="btn-brass"
             onClick={() => {
               setRecipe({
                 title: "untitled",
@@ -149,44 +154,37 @@ export default function NewRecipe() {
               setUnconverted([]);
             }}
           >
-            open a blank sheet
+            open a blank page
           </button>
         )}
-        {error && <p className="mt-3 text-oxblood">{error}</p>}
+        {error && <p className="mt-4 font-hand text-[21px] text-cobalt">{error}</p>}
       </div>
 
       {recipe && (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <section className="mt-16 grid items-start gap-12 lg:grid-cols-[1fr_300px] lg:gap-10">
           <div className="min-w-0">
             <input
               value={recipe.title}
               onChange={(e) => setRecipe({ ...recipe, title: e.target.value })}
-              className="mb-4 block w-full bg-transparent font-serif text-4xl outline-none focus:bg-card/60"
+              className="mb-8 block w-full bg-transparent font-serif text-[48px] italic leading-none outline-none"
               aria-label="title"
             />
             {unconverted.length > 0 && (
-              <div className="slip mb-4 border-l-4 border-l-oxblood px-4 py-3 text-[15px]">
-                <p className="label mb-1 text-oxblood">needs a weight</p>
-                {unconverted.map((u, i) => (
-                  <p key={i}>{u}</p>
-                ))}
-              </div>
-            )}
-            <RatioSheet recipe={recipe} edit={(fn) => setRecipe((r) => (r ? fn(r) : r))} readOnly={false} />
-          </div>
-          <aside className="space-y-4">
-            <ScaleBox recipe={recipe} edit={(fn) => setRecipe((r) => (r ? fn(r) : r))} readOnly={false} />
-            <section className="slip p-4">
-              <p className="font-serif italic text-2xl leading-none text-muted">looks right?</p>
-              <p className="mt-1 text-[14px] text-ink/65">
-                fix anything flagged, then save it. it lands as the first commit on <span className="font-cond text-[12px]">main</span>.
+              <p className="mb-6 font-hand text-[21px] leading-tight text-cobalt">
+                couldn&apos;t weigh {unconverted.length === 1 ? "one line" : `${unconverted.length} lines`}: {unconverted.join("; ")}. fill those in by hand.
               </p>
-              <button className="btn-ox mt-3 w-full justify-center" onClick={save}>
-                commit to main
+            )}
+            <Sheet recipe={recipe} readOnly={false} edit={(fn) => setRecipe((r) => (r ? fn(r) : r))} />
+          </div>
+          <aside className="space-y-10">
+            <MathMirror recipe={recipe} edit={(fn) => setRecipe((r) => (r ? fn(r) : r))} readOnly={false} />
+            <div className="text-center">
+              <button className="btn-brass" onClick={save}>
+                put it on the table
               </button>
-            </section>
+            </div>
           </aside>
-        </div>
+        </section>
       )}
     </div>
   );

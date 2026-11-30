@@ -3,127 +3,149 @@
 @tailwind utilities;
 
 /*
- * The whole page is the wall of a corner bakery: cream ceramic tile, 1px
- * grout, nothing soft. Everything below is flat colour and hard edges.
+ * A marble table by a window at nine in the morning. Two lights:
+ * [data-light="morning"] (default) and [data-light="golden"] for 5pm.
  */
 
 :root {
-  --tile: #f3efe6;
-  --grout: #d5cec2;
-  --ink: #1e1a17;
-  --oxblood: #6e2226;
-  --forest: #364935;
-  --tile-size: 36px;
+  --marble: #faf8f4;
+  --plaster: #f2ede4;
+  --paper: #f7f0e1;
+  --ink: #241e1a;
+  --muted: #8a7f73;
+  --marble-rgb: 250 248 244;
+  --plaster-rgb: 242 237 228;
+  --paper-rgb: 247 240 225;
+  --ink-rgb: 36 30 26;
+  --muted-rgb: 138 127 115;
+  --sun: #fff8ea;
+  --sun-shadow: #ece3d3;
+  --glow: transparent;
+  --vein: rgba(150, 136, 120, 0.22);
+}
+
+[data-light="golden"] {
+  --marble: #f7eddf;
+  --plaster: #f1e2cb;
+  --paper: #f5e6cb;
+  --muted: #8f7a62;
+  --marble-rgb: 247 237 223;
+  --plaster-rgb: 241 226 203;
+  --paper-rgb: 245 230 203;
+  --muted-rgb: 143 122 98;
+  --sun: #fff0da;
+  --sun-shadow: #efe1cc;
+  --glow: rgba(255, 170, 80, 0.12);
+  --vein: rgba(150, 120, 90, 0.22);
 }
 
 html {
-  background: var(--tile);
+  background: var(--marble);
+  transition: background-color 1.2s ease;
 }
 
 body {
   color: var(--ink);
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
-  background-color: var(--tile);
-  background-image:
-    linear-gradient(var(--grout) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grout) 1px, transparent 1px);
-  background-size: var(--tile-size) var(--tile-size);
+  background-color: var(--marble);
+  transition: background-color 1.2s ease;
+  /* carrara: a few long warm-grey veins, very faint */
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1400' height='1000'><defs><filter id='b'><feGaussianBlur stdDeviation='0.7'/></filter></defs><g fill='none' stroke='%23968878' stroke-opacity='.22' filter='url(%23b)'><path d='M-40 180 C 220 120, 380 300, 640 260 S 1040 120, 1440 220' stroke-width='1.1'/><path d='M120 -20 C 180 160, 90 320, 260 520 S 420 860, 380 1040' stroke-width='.8'/><path d='M640 260 C 700 380, 860 420, 900 560' stroke-width='.6'/><path d='M-30 760 C 260 700, 520 820, 820 760 S 1220 660, 1440 720' stroke-width='1'/><path d='M1000 -20 C 960 180, 1120 360, 1080 600 S 1180 900, 1150 1040' stroke-width='.7'/><path d='M260 520 C 360 560, 420 640, 560 660' stroke-width='.5'/><path d='M820 760 C 880 820, 900 900, 980 1010' stroke-width='.5'/></g></svg>");
+  background-size: 1400px 1000px;
 }
 
 ::selection {
-  background: var(--oxblood);
-  color: #fff;
+  background: rgba(184, 147, 85, 0.35);
 }
 
 @layer components {
   .label {
-    @apply font-cond text-[11.5px] font-semibold uppercase tracking-[0.14em];
+    @apply font-cond text-[11.5px] font-semibold uppercase tracking-[0.16em];
   }
 
-  /* a sheet of white cardstock, pinned flat to the tile */
-  .slip {
-    @apply border border-ink bg-card;
+  /* a link that's just ink, underlined in brass on hover */
+  .inklink {
+    @apply underline decoration-brass/0 decoration-1 underline-offset-4 transition-colors hover:decoration-brass;
   }
 
   .btn {
-    @apply label inline-flex items-center justify-center gap-2 border px-4 py-2.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40;
+    @apply label inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-40;
   }
-  .btn-ox {
-    @apply btn border-oxblood bg-oxblood text-white hover:border-oxblood-dark hover:bg-oxblood-dark;
+  /* brushed brass, like a bell push */
+  .btn-brass {
+    @apply btn text-ink shadow-object hover:-translate-y-px hover:shadow-lifted;
+    background: linear-gradient(160deg, #efdcaa 0%, #c9a466 45%, #b89355 60%, #e2c98f 100%);
   }
-  .btn-forest {
-    @apply btn border-forest bg-forest text-white hover:border-forest-dark hover:bg-forest-dark;
+  .btn-ink {
+    @apply btn bg-ink text-marble shadow-object hover:-translate-y-px hover:shadow-lifted;
   }
-  .btn-line {
-    @apply btn border-ink bg-card text-ink hover:bg-ink hover:text-card;
+  .btn-quiet {
+    @apply btn text-ink ring-1 ring-ink/20 hover:ring-ink/50;
   }
 
   .field {
-    @apply w-full border border-ink/40 bg-card px-3 py-2 font-serif text-[17px] outline-none transition-colors focus:border-oxblood;
+    @apply w-full border-0 border-b border-ink/25 bg-transparent px-0 py-1.5 font-serif text-[18px] outline-none transition-colors placeholder:text-muted/70 focus:border-brass;
   }
 
-  .ink-add {
-    background-color: rgba(54, 73, 53, 0.13);
-  }
-  .ink-del {
-    background-color: rgba(110, 34, 38, 0.1);
-    text-decoration: line-through;
-    text-decoration-color: rgba(110, 34, 38, 0.7);
-  }
-
-  /* oxblood vertical subway tile, off-white grout, a hard glaze highlight per tile */
-  .oxtile {
-    background-color: var(--oxblood);
-    background-image:
-      linear-gradient(90deg, #efe7da 2px, transparent 2px),
-      linear-gradient(#efe7da 2px, transparent 2px),
-      linear-gradient(90deg, transparent 7px, #7f2c30 7px, #7f2c30 10px, transparent 10px);
-    background-size: 30px 90px, 30px 90px, 30px 90px;
-    background-position: -1px -1px, -1px -1px, 0 0;
-  }
-
-  /* forest + cream awning stripe */
-  .awning {
-    background-image: repeating-linear-gradient(90deg, var(--forest) 0 32px, #fffdf8 32px 64px);
-  }
-
-  /* the marble ledge the flags stand on */
-  .ledge {
-    @apply border-y border-ink bg-ledge;
+  /* brushed brass bar */
+  .brass {
+    background: linear-gradient(180deg, #f0dfb0 0%, #c9a466 40%, #a8823f 60%, #dcc283 100%);
   }
 }
 
-/* flat range inputs: a line and a square */
-input[type="range"].flat {
+/* -------- sunlight -------- */
+
+.sun-drift {
+  animation: sun-drift 60s ease-in-out infinite alternate;
+}
+@keyframes sun-drift {
+  from {
+    transform: rotate(12deg) translate3d(0, 0, 0);
+  }
+  to {
+    transform: rotate(13.5deg) translate3d(2vw, 1vh, 0);
+  }
+}
+
+/* -------- flat range inputs, brass -------- */
+
+input[type="range"].brass-range {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 18px;
+  height: 22px;
   background: transparent;
 }
-input[type="range"].flat::-webkit-slider-runnable-track {
+input[type="range"].brass-range::-webkit-slider-runnable-track {
   height: 2px;
-  background: currentColor;
+  background: #b89355;
 }
-input[type="range"].flat::-moz-range-track {
+input[type="range"].brass-range::-moz-range-track {
   height: 2px;
-  background: currentColor;
+  background: #b89355;
 }
-input[type="range"].flat::-webkit-slider-thumb {
+input[type="range"].brass-range::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -6px;
-  background: #fff;
-  border: 2px solid currentColor;
+  width: 16px;
+  height: 16px;
+  margin-top: -7px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #f6e7bd, #b89355 60%, #8a6a33);
+  box-shadow: 0 3px 6px rgba(45, 35, 25, 0.3);
 }
-input[type="range"].flat::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border-radius: 0;
-  background: #fff;
-  border: 2px solid currentColor;
+input[type="range"].brass-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #f6e7bd, #b89355 60%, #8a6a33);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sun-drift {
+    animation: none;
+  }
 }
 
 @media print {
@@ -135,5 +157,6 @@ input[type="range"].flat::-moz-range-thumb {
   }
   .print-page {
     break-after: page;
+    box-shadow: none !important;
   }
 }

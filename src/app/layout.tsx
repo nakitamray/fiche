@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { Shell } from "@/components/Shell";
+import { Room } from "@/components/Room";
 import { LibraryProvider } from "@/lib/store";
 import "./globals.css";
 
@@ -20,6 +20,13 @@ const cond = localFont({
   display: "swap",
 });
 
+const hand = localFont({
+  src: "../../public/fonts/Caveat-Variable.ttf",
+  weight: "400 700",
+  variable: "--font-hand",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "fiche",
   description: "recipes under version control. baker's math, branches, diffs, and a cookbook that compiles itself.",
@@ -27,10 +34,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${serif.variable} ${cond.variable}`}>
+    <html lang="en" className={`${serif.variable} ${cond.variable} ${hand.variable}`} data-light="morning" suppressHydrationWarning>
       <body className="font-serif">
         <LibraryProvider>
-          <Shell>{children}</Shell>
+          <Room>{children}</Room>
         </LibraryProvider>
       </body>
     </html>

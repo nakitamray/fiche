@@ -6,7 +6,9 @@ every recipe in fiche is a tree, not a page of text: components (dough, filling,
 
 it started because my notebook had four versions of the same cardamom bun and i couldn't remember which one had the longer proof.
 
-![la vitrine](docs/vitrine.jpg)
+![the counter](docs/counter.jpg)
+
+![the table](docs/table.jpg)
 
 ## what it does
 
@@ -19,9 +21,9 @@ it started because my notebook had four versions of the same cardamom bun and i 
 - **flavor map.** each recipe's main line becomes a small vector: eight flavor axes (nutty, caramel, bright, berry, spice, floral, cocoa, custard) scored from ingredients and tasting notes, plus structural ratios. it's projected to 2D with pca and laid out on a butcher block. drag things around.
 - **cookbook.** takes the tip of `main` from every recipe and sets it as an a5 book. you can print it straight from the browser or export typst source, and the worker compiles that into a real pdf.
 
-![the case](docs/counter.jpg)
+![a recipe](docs/recipe.jpg)
 
-![workbench, diff view](docs/workbench.jpg)
+![compare with main](docs/compare.jpg)
 
 ## running it
 
@@ -55,7 +57,7 @@ then set `FICHE_WORKER_URL=http://localhost:8000` in `.env.local`, and the cookb
 
 sign in and the library syncs to postgres. without the env vars below the app just stays local.
 
-1. make a project, then run `supabase/migrations/0001_init.sql` (sql editor, or `supabase db push` with the cli)
+1. make a project (mine's called `fiche`), then run `supabase/migrations/0001_init.sql` (sql editor, or `supabase db push` with the cli)
 2. in auth → url configuration, add `http://localhost:3000/account` to the redirect urls
 3. put the project url and anon key in `.env.local`:
 
@@ -98,14 +100,28 @@ python worker: fastapi · pint · typst
 
 ## look
 
-a corner bakery in paris, flattened: cream ceramic tile with 1px grout behind everything, a scalloped green-and-cream awning under the sign, recipes as hand-lettered price cards on wire clips standing on a ledge above an oxblood subway-tile counter. no gradients, no shadows, no rounded corners. the baker's math is set in white on its own block of oxblood tile.
+no dashboard. the screen is a marble table by a window at nine in the morning, and everything on it is an object:
+
+- a brass picture rail along the top, with the links hanging off little hooks
+- window-pane light falling across the top left at 12°, and a switch for 5pm golden hour
+- each recipe is a porcelain plate on a linen; the cloth tells you the branch (blue ticking for main, red gingham, yellow floral…)
+- the commit history sits around the rim of the plate. hover a dish to see that bake in the well, click it and the plate turns to it
+- unbaked edits get a glass cloche over the plate, which lifts off when you log the bake
+- change branch by pulling the cloth out from under the plate (drag it) or picking another from the drawer
+- baker's math is lettered on an antique brass mirror, on drums that tick over as you scale
+- the recipe is on deckle-edged parchment; compare mode turns it read-only and writes the changes in blue ink, old weights crossed out
+- "compare with main" unfolds a till receipt from the header
+- on the flavor map and the cookbook you can draw in the flour
+
+one accent per view: terracotta on the counter, cobalt on a recipe.
 
 ## fonts
 
 - **instrument serif** for display and body
-- **archivo narrow** for labels, flags and numbers
+- **archivo narrow** for labels, tags and numbers
+- **caveat** for anything handwritten (ink edits, tasting notes)
 
-both are ofl. the files and licenses are in `public/fonts`, and the typst export uses the same two.
+all three are ofl. the files and licenses are in `public/fonts`, and the typst export uses the same two.
 
 ## next up
 
