@@ -32,3 +32,58 @@ describe("sync rows", () => {
     expect(bad).toBeUndefined();
   });
 });
+
+describe("pushRepo", () => {
+  /** just enough of the supabase client to record what gets written */
+  function fakeDb() {
+    const writes: Array<{ table: string; op: string; payload: unknown; filters: unknown[] }> = [];
+    const chain = (table: string, op: string, payload: unknown) => {
+      const entry = { table, op, payload, filters: [] as unknown[] };
+      writes.push(entry);
+      const q: Record<string, unknown> = {
+        select: () => q,
+        single: async () => ({ data: { id: "repo-1" }, error: null }),
+        eq: (...a: unknown[]) => (entry.filters.push(a), q),
+        not: (...a: unknown[]) => (entry.filters.push(a), q),
+        then: (res: (v: { error: null }) => void) => res({ error: null }),
+      };
+      return q;
+    };
+    const db = {
+      from: (table: string) => ({
+        upsert: (payload: unknown) => chain(table, "upsert", payload),
+        update: (payload: unknown) => chain(table, "update", payload),
+        delete: () => chain(table, "delete", null),
+      }),
+    };
+    return { db: db as unknown as import("@supabase/supabase-js").SupabaseClient, writes };
+  }
+
+  it("uploads browser-only photos and updates photos added later", async () => {
+    const { pushRepo } = await import("@/lib/sync");
+    const { initRepo, commit, setPhoto } = await import("@/lib/repo");
+    const recipe = seedLibrary().repos[1].commits[seedLibrary().repos[1].branches.main].recipe;
+    let repo = initRepo("x", recipe, { date: "2026-01-01T00:00:00.000Z" });
+    repo = commit(repo, "with a picture", { date: "2026-01-02T00:00:00.000Z", photo: "data:image/jpeg;base64,AAAA" });
+
+    const uploads: string[] = [];
+    const { db, writes } = fakeDb();
+    const known = await pushRepo(db, "user-1", repo, new Map(), async (d) => {
+      uploads.push(d);
+      return "user-1/abc.jpg";
+    });
+    expect(uploads).toHaveLength(1);
+    const rows = writes.find((w) => w.table === "commits" && w.op === "upsert")!.payload as Array<{ photo: string | null }>;
+    expect(rows.map((r) => r.photo)).toContain("user-1/abc.jpg");
+    expect(known.size).toBe(2);
+
+    // later: a photo pinned to the first bake becomes an update, not a new row
+    const first = repo.branches.main && Object.values(repo.commits).find((c) => c.parents.length === 0)!.hash;
+    repo = setPhoto(repo, first, "user-1/later.jpg");
+    const second = fakeDb();
+    await pushRepo(second.db, "user-1", repo, known);
+    expect(second.writes.some((w) => w.table === "commits" && w.op === "upsert")).toBe(false);
+    const upd = second.writes.find((w) => w.table === "commits" && w.op === "update")!;
+    expect(upd.payload).toEqual({ photo: "user-1/later.jpg" });
+  });
+});

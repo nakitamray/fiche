@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { BakePhoto } from "./BakePhoto";
 
 export type Rim = "cobalt" | "terracotta" | "celadon" | "plain";
 
@@ -15,11 +16,16 @@ export function Plate({
   size = 320,
   rim = "cobalt",
   children,
+  photo,
+  photoAlt = "the bake",
   className = "",
 }: {
   size?: number | string;
   rim?: Rim;
   children?: React.ReactNode;
+  /** a picture of the bake, sitting in the well */
+  photo?: string;
+  photoAlt?: string;
   className?: string;
 }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -68,6 +74,12 @@ export function Plate({
         {/* morning light catching the glaze */}
         <path d="M38 62 A70 70 0 0 1 86 24" stroke="#fff" strokeWidth="5" strokeLinecap="round" fill="none" opacity="0.8" />
       </svg>
+      {photo && (
+        <div className="absolute inset-[16.5%] overflow-hidden rounded-full shadow-[inset_0_2px_10px_rgba(45,35,25,0.25)]">
+          <BakePhoto photo={photo} alt={photoAlt} className="h-full w-full" />
+          <div className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_0_0_1px_rgba(255,255,255,0.5),inset_0_3px_12px_rgba(45,35,25,0.3)]" />
+        </div>
+      )}
       <div className="absolute inset-[18%] flex items-center justify-center rounded-full text-center">{children}</div>
     </div>
   );

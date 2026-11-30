@@ -222,3 +222,23 @@ describe("seed + exports", () => {
     expect(src).toContain("cardamom knots");
   });
 });
+
+describe("photos", () => {
+  it("a photo doesn't change what the bake is called", async () => {
+    const { commit, setPhoto, latestPhoto, initRepo, headCommit } = await import("@/lib/repo");
+    let repo = initRepo("loaf", lean, { date: "2026-01-01T00:00:00.000Z" });
+    const plain = commit(repo, "again", { date: "2026-01-02T00:00:00.000Z" });
+    const pictured = commit(repo, "again", { date: "2026-01-02T00:00:00.000Z", photo: "u/1.jpg" });
+    expect(headCommit(pictured).hash).toBe(headCommit(plain).hash);
+    expect(headCommit(pictured).photo).toBe("u/1.jpg");
+
+    repo = pictured;
+    const first = repo.branches.main;
+    repo = commit(repo, "no picture this time", { date: "2026-01-03T00:00:00.000Z" });
+    expect(latestPhoto(repo)).toEqual({ photo: "u/1.jpg", hash: first });
+
+    repo = setPhoto(repo, first, undefined);
+    expect(latestPhoto(repo)).toBeUndefined();
+    expect(repo.commits[first].hash).toBe(first);
+  });
+});

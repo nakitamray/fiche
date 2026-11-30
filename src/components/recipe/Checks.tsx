@@ -7,19 +7,23 @@ import { short } from "@/lib/hash";
 import { DEFAULT_BRANCH, headCommit, isAncestor } from "@/lib/repo";
 import { GuestCheck } from "@/components/objects/Paper";
 import { Stamp } from "@/components/Tag";
+import { Polaroid } from "@/components/objects/Polaroid";
 
 /** log a bake: what changed, how the crumb was, what it tasted like */
 export function BakeCheck({
   repo,
   dirty,
+  userId,
   onLog,
   onDiscard,
 }: {
   repo: Repo;
   dirty: boolean;
-  onLog: (msg: string, tasting?: { crumb_score: number; notes: string }) => void;
+  userId?: string;
+  onLog: (msg: string, tasting?: { crumb_score: number; notes: string }, photo?: string) => void;
   onDiscard: () => void;
 }) {
+  const [photo, setPhoto] = useState<string>();
   const [msg, setMsg] = useState("");
   const [score, setScore] = useState(0);
   const [notes, setNotes] = useState("");
@@ -29,7 +33,8 @@ export function BakeCheck({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          onLog(msg, score || notes ? { crumb_score: score, notes } : undefined);
+          onLog(msg, score || notes ? { crumb_score: score, notes } : undefined, photo);
+          setPhoto(undefined);
           setMsg("");
           setNotes("");
           setScore(0);
@@ -71,8 +76,11 @@ export function BakeCheck({
             className="field resize-none font-hand text-[21px] leading-tight"
           />
         </label>
+        <div className="flex justify-center pt-1">
+          <Polaroid photo={photo} onChange={setPhoto} userId={userId} caption={photo ? "this bake" : undefined} tilt={-2.5} />
+        </div>
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          <button type="submit" className="btn-brass" disabled={!dirty && !score && !notes}>
+          <button type="submit" className="btn-brass" disabled={!dirty && !score && !notes && !photo}>
             log a bake
           </button>
           {dirty && (

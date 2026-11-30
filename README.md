@@ -16,6 +16,7 @@ it started because my notebook had four versions of the same cardamom bun and i 
 - **baker's math.** hydration, fat, sugar, salt and egg as percentages of total flour. the flour slider scales the whole recipe, and the hydration slider only moves water and milk.
 - **guardrails.** small warnings for the things i keep relearning: salt outside 1.8–2.2% in a yeasted dough, sugar high enough to slow regular yeast, proofing laminated dough warm enough to melt the butter.
 - **branches + commits.** fork an experiment (`eggless-test`, `brown-butter-test`), edit, then commit with a crumb score and tasting notes. commits are content-hashed. merge fast-forwards when it can.
+- **photos.** pin a picture to any bake, when you log it or later. phone-sized photos are shrunk to ~1200px in the browser first. signed in, they go to a private supabase storage bucket (each person only sees their own folder); signed out, a small copy stays with the recipe in the browser and uploads the next time you sync.
 - **semantic diff.** ingredients and components are matched by id, then by name, so a rename shows as a rename and a change in grams shows as a delta.
 - **cherry-pick.** graft one component from any commit of any recipe into the working tree. it remembers where it came from.
 - **flavor map.** each recipe's main line becomes a small vector: eight flavor axes (nutty, caramel, bright, berry, spice, floral, cocoa, custard) scored from ingredients and tasting notes, plus structural ratios. it's projected to 2D with pca and laid out on a butcher block. drag things around.
@@ -53,11 +54,15 @@ uvicorn main:app --port 8000
 
 then set `FICHE_WORKER_URL=http://localhost:8000` in `.env.local`, and the cookbook page's "typeset pdf" button will work. without it you can still download the `.typ` and run `typst compile --font-path public/fonts cookbook.typ` yourself.
 
+### putting it online
+
+step by step for vercel (env vars, supabase auth urls, email, testing it) is in [docs/deploy-vercel.md](docs/deploy-vercel.md).
+
 ### supabase
 
 sign in and the library syncs to postgres. without the env vars below the app just stays local.
 
-1. make a project (mine's called `fiche`), then run `supabase/migrations/0001_init.sql` (sql editor, or `supabase db push` with the cli)
+1. make a project (mine's called `fiche`), then run the files in `supabase/migrations` in order (sql editor, or `supabase db push` with the cli)
 2. in auth → url configuration, add `http://localhost:3000/account` to the redirect urls
 3. put the project url and anon key in `.env.local`:
 

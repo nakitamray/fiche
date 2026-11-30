@@ -17,10 +17,12 @@ import {
   headCommit,
   isDirty,
   merge,
+  setPhoto,
   workingTree,
 } from "@/lib/repo";
 import { useLibrary } from "@/lib/store";
 import { CardTag, Stamp } from "@/components/Tag";
+import { Polaroid } from "@/components/objects/Polaroid";
 import { BakeCheck, KitchenCheck } from "@/components/recipe/Checks";
 import { MathMirror } from "@/components/recipe/MathMirror";
 import { Receipt, resolveRef, type Ref } from "@/components/recipe/Receipt";
@@ -28,7 +30,7 @@ import { Sheet } from "@/components/recipe/Sheet";
 import { Stage } from "@/components/recipe/Stage";
 
 export function Workbench({ slug }: { slug: string }) {
-  const { repo: get, update, remove, library, ready } = useLibrary();
+  const { repo: get, update, remove, library, ready, userId } = useLibrary();
   const repo = get(slug);
   const router = useRouter();
   const [viewing, setViewing] = useState<string>();
@@ -141,6 +143,17 @@ export function Workbench({ slug }: { slug: string }) {
         </div>
         <div className="order-1 lg:order-2">
           <Stage repo={repo} title={recipe.title} dirty={dirty} viewing={viewing} onView={setViewing} onCheckout={switchTo} />
+          {(viewed || !dirty) && (
+            <div className="mt-8 flex justify-center">
+              <Polaroid
+                photo={(viewed ?? head).photo}
+                onChange={(photo) => run((r) => setPhoto(r, (viewed ?? head).hash, photo), photo ? "pinned the photo" : "took the photo off")}
+                userId={userId}
+                caption={`${short((viewed ?? head).hash)} · ${(viewed ?? head).message.slice(0, 22)}`}
+                tilt={2}
+              />
+            </div>
+          )}
           {viewed && (
             <div className="mt-6 text-center">
               <p className="font-hand text-[22px] text-cobalt">
@@ -171,11 +184,13 @@ export function Workbench({ slug }: { slug: string }) {
             <BakeCheck
               repo={repo}
               dirty={dirty}
-              onLog={(msg, tasting) =>
+              userId={userId}
+              onLog={(msg, tasting, photo) =>
                 run(
                   (r) =>
                     commit(r, msg || (isDirty(r) ? "tweaks" : "rebake"), {
                       tasting: tasting && { ...tasting, baked_on: new Date().toISOString().slice(0, 10) },
+                      photo,
                     }),
                   "baked",
                 )

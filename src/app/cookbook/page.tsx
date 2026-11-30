@@ -7,7 +7,8 @@ import { GuestCheck } from "@/components/objects/Paper";
 import { longDate, minutes } from "@/lib/format";
 import { short } from "@/lib/hash";
 import { bakersPct, ratios } from "@/lib/math";
-import { DEFAULT_BRANCH, lastTasting, tipOf } from "@/lib/repo";
+import { DEFAULT_BRANCH, lastTasting, latestPhoto, tipOf } from "@/lib/repo";
+import { BakePhoto } from "@/components/objects/BakePhoto";
 import { useLibrary } from "@/lib/store";
 import { cookbookTypst } from "@/lib/typst";
 import { cToF } from "@/lib/units";
@@ -173,9 +174,11 @@ export default function Cookbook() {
           const r = tip.recipe;
           const rt = ratios(r);
           const t = lastTasting(repo, DEFAULT_BRANCH);
+          const pic = latestPhoto(repo, DEFAULT_BRANCH);
           return (
             <article key={repo.slug} className="print-page relative z-10 bg-[#fffdf8] shadow-lifted w-full max-w-[560px] p-8 sm:p-10">
               <span className="label absolute right-6 top-6 text-ink/35">{String(n + 1).padStart(2, "0")}</span>
+              {pic && <BakePhoto photo={pic.photo} alt={r.title} className="mb-6 aspect-[4/3] w-full" />}
               <h2 className="font-serif text-5xl leading-none text-terracotta">{r.title}</h2>
               <p className="label mt-1 text-ink/40">
                 main · {short(tip.hash)} · {longDate(tip.date)}

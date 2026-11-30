@@ -33,6 +33,7 @@ export interface CommitRow {
   baked_on: string | null;
   committed_at: string;
   flavor: string | null;
+  photo: string | null;
 }
 
 export interface ParentRow {
@@ -59,7 +60,7 @@ export function repositoryRow(repo: Repo, ownerId?: string): RepositoryRow {
   };
 }
 
-export function commitRow(c: Commit, repositoryId: string): CommitRow {
+export function commitRow(c: Commit, repositoryId: string, photo: string | null = c.photo ?? null): CommitRow {
   const { vector } = embed(c.recipe, c.tasting?.notes);
   return {
     repository_id: repositoryId,
@@ -72,6 +73,7 @@ export function commitRow(c: Commit, repositoryId: string): CommitRow {
     baked_on: c.tasting?.baked_on ?? null,
     committed_at: c.date,
     flavor: `[${vector.map((v) => v.toFixed(6)).join(",")}]`,
+    photo,
   };
 }
 
@@ -110,6 +112,7 @@ export function repoFromRows(
               ...(row.baked_on ? { baked_on: row.baked_on } : {}),
             }
           : undefined,
+      ...(row.photo ? { photo: row.photo } : {}),
     });
     if (parsed.success) out[row.hash] = parsed.data;
   }
@@ -130,7 +133,7 @@ export function repoFromRows(
 export async function pullLibrary(db: SupabaseClient): Promise<Repo[]> {
   const [repos, commits, parents, branches] = await Promise.all([
     db.from("repositories").select("id, slug, head, stamp, draft, created_at").order("created_at", { ascending: false }),
-    db.from("commits").select("repository_id, hash, branch, message, recipe, crumb_score, tasting_notes, baked_on, committed_at"),
+    db.from("commits").select("repository_id, hash, branch, message, recipe, crumb_score, tasting_notes, baked_on, committed_at, photo"),
     db.from("commit_parents").select("repository_id, child_hash, parent_hash, position"),
     db.from("branches").select("repository_id, name, tip_hash"),
   ]);
@@ -151,12 +154,25 @@ export async function pullLibrary(db: SupabaseClient): Promise<Repo[]> {
     .filter((r): r is Repo => !!r);
 }
 
+/** what the database holds for each commit of a repo: hash -> photo */
+export type Known = Map<string, string | null>;
+
+export function knownFrom(repo: Repo): Known {
+  return new Map(Object.values(repo.commits).map((c) => [c.hash, c.photo ?? null]));
+}
+
 /**
- * Write one repo. `known` is the set of commit hashes the database already
- * has for it (from the last push or pull), so unchanged history isn't resent.
- * Returns the full set of hashes now stored.
+ * Write one repo. `known` is what the database already has for it (from the
+ * last push or pull), so unchanged history isn't resent. Photos that only
+ * live in this browser get uploaded on the way. Returns what's now stored.
  */
-export async function pushRepo(db: SupabaseClient, ownerId: string, repo: Repo, known: Set<string> = new Set()): Promise<Set<string>> {
+export async function pushRepo(
+  db: SupabaseClient,
+  ownerId: string,
+  repo: Repo,
+  known: Known = new Map(),
+  uploadPhoto?: (dataUrl: string) => Promise<string>,
+): Promise<Known> {
   const up = await db
     .from("repositories")
     .upsert(repositoryRow(repo, ownerId), { onConflict: "owner_id,slug" })
@@ -165,18 +181,36 @@ export async function pushRepo(db: SupabaseClient, ownerId: string, repo: Repo, 
   if (up.error) throw up.error;
   const id = (up.data as { id: string }).id;
 
+  const stored: Known = new Map(known);
+  const photoFor = async (c: Commit): Promise<string | null> => {
+    if (!c.photo) return null;
+    if (c.photo.startsWith("data:")) return uploadPhoto ? uploadPhoto(c.photo) : null;
+    return c.photo;
+  };
+
   const fresh = Object.values(repo.commits).filter((c) => !known.has(c.hash));
   if (fresh.length) {
-    const ins = await db.from("commits").upsert(fresh.map((c) => commitRow(c, id)), {
-      onConflict: "repository_id,hash",
-      ignoreDuplicates: true,
-    });
+    const rows = await Promise.all(fresh.map(async (c) => commitRow(c, id, await photoFor(c))));
+    const ins = await db.from("commits").upsert(rows, { onConflict: "repository_id,hash", ignoreDuplicates: true });
     if (ins.error) throw ins.error;
     const ps = fresh.flatMap((c) => parentRows(c, id));
     if (ps.length) {
       const pins = await db.from("commit_parents").upsert(ps, { onConflict: "repository_id,child_hash,position", ignoreDuplicates: true });
       if (pins.error) throw pins.error;
     }
+    for (const c of fresh) stored.set(c.hash, c.photo ?? null);
+  }
+
+  // a photo added to (or taken off) a bake that was already stored
+  for (const c of Object.values(repo.commits)) {
+    if (!known.has(c.hash) || known.get(c.hash) === (c.photo ?? null)) continue;
+    const { error } = await db
+      .from("commits")
+      .update({ photo: await photoFor(c) })
+      .eq("repository_id", id)
+      .eq("hash", c.hash);
+    if (error) throw error;
+    stored.set(c.hash, c.photo ?? null);
   }
 
   const bs = await db.from("branches").upsert(branchRows(repo, id), { onConflict: "repository_id,name" });
@@ -189,7 +223,7 @@ export async function pushRepo(db: SupabaseClient, ownerId: string, repo: Repo, 
     .not("name", "in", `(${names.map((n) => `"${n.replace(/"/g, '""')}"`).join(",")})`);
   if (del.error) throw del.error;
 
-  return new Set(Object.keys(repo.commits));
+  return stored;
 }
 
 export async function deleteRepo(db: SupabaseClient, slug: string): Promise<void> {

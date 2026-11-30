@@ -81,6 +81,11 @@ export const Commit = z.object({
   date: z.string(),
   recipe: Recipe,
   tasting: TastingLog.optional(),
+  /**
+   * a picture of the bake: a storage path ("<user>/<file>.jpg") when synced,
+   * or a small data: url when it only lives in this browser
+   */
+  photo: z.string().optional(),
 });
 export type Commit = z.infer<typeof Commit>;
 

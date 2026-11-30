@@ -29,8 +29,13 @@ export function isDirty(repo: Repo): boolean {
   return !!repo.draft && stableStringify(repo.draft) !== stableStringify(headCommit(repo).recipe);
 }
 
+/**
+ * A commit is named by what was baked, not by its picture: the photo is
+ * left out of the hash so it can be added or retaken later.
+ */
 export function makeCommit(input: Omit<Commit, "hash">): Commit {
-  return { ...input, hash: hashOf(input) };
+  const { photo, ...named } = input;
+  return { ...input, hash: hashOf(named), ...(photo ? { photo } : {}) };
 }
 
 export function initRepo(
@@ -59,7 +64,7 @@ export function initRepo(
 export function commit(
   repo: Repo,
   message: string,
-  opts: { tasting?: TastingLog; date?: string; recipe?: Recipe } = {},
+  opts: { tasting?: TastingLog; date?: string; recipe?: Recipe; photo?: string } = {},
 ): Repo {
   const parent = headCommit(repo);
   const recipe = opts.recipe ?? repo.draft ?? parent.recipe;
@@ -70,6 +75,7 @@ export function commit(
     date: opts.date ?? new Date().toISOString(),
     recipe,
     tasting: opts.tasting,
+    photo: opts.photo,
   });
   return {
     ...repo,
@@ -77,6 +83,24 @@ export function commit(
     branches: { ...repo.branches, [repo.head]: c.hash },
     draft: undefined,
   };
+}
+
+/** add, replace or remove the picture on a bake that's already logged */
+export function setPhoto(repo: Repo, hash: string, photo: string | undefined): Repo {
+  const c = repo.commits[hash];
+  if (!c) throw new Error("no such bake");
+  const next = { ...c };
+  if (photo) next.photo = photo;
+  else delete next.photo;
+  return { ...repo, commits: { ...repo.commits, [hash]: next } };
+}
+
+/** the most recent photo on a branch, walking back from its tip */
+export function latestPhoto(repo: Repo, branch = repo.head): { photo: string; hash: string } | undefined {
+  const tip = repo.branches[branch];
+  if (!tip) return undefined;
+  for (const c of history(repo, tip)) if (c.photo) return { photo: c.photo, hash: c.hash };
+  return undefined;
 }
 
 export function branchName(raw: string): string {

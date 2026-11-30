@@ -5,7 +5,8 @@ import type { Session } from "@supabase/supabase-js";
 import { Library, type Repo } from "./ast";
 import { seedLibrary } from "./seed";
 import { supabase } from "./supabase";
-import { deleteRepo, pullLibrary, pushRepo } from "./sync";
+import { dataUrlToBlob, upload } from "./photos";
+import { deleteRepo, knownFrom, pullLibrary, pushRepo, type Known } from "./sync";
 
 /**
  * Library state.
@@ -24,6 +25,8 @@ interface Store {
   library: Library;
   ready: boolean;
   session: Session | null;
+  /** set when signed in to supabase: photos upload straight to storage */
+  userId?: string;
   sync: SyncState;
   syncError?: string;
   repo: (slug: string) => Repo | undefined;
@@ -56,7 +59,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const [syncError, setSyncError] = useState<string>();
 
   // what the database has, per slug: last pushed object + commit hashes
-  const remote = useRef(new Map<string, { repo: Repo; hashes: Set<string> }>());
+  const remote = useRef(new Map<string, { repo: Repo; known: Known }>());
   const cloud = useRef(false);
   const timer = useRef<number | undefined>(undefined);
 
@@ -93,7 +96,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         const repos = await pullLibrary(db);
         if (cancelled) return;
         if (repos.length) {
-          for (const r of repos) remote.current.set(r.slug, { repo: r, hashes: new Set(Object.keys(r.commits)) });
+          for (const r of repos) remote.current.set(r.slug, { repo: r, known: knownFrom(r) });
           setLibrary({ version: 1, repos });
         }
         // if the account was empty, the effect below pushes whatever is local
@@ -134,8 +137,10 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       setSync("saving");
       try {
         for (const r of changed) {
-          const hashes = await pushRepo(db, userId, r, remote.current.get(r.slug)?.hashes);
-          remote.current.set(r.slug, { repo: r, hashes });
+          const known = await pushRepo(db, userId, r, remote.current.get(r.slug)?.known, async (dataUrl) =>
+            upload(db, userId, await dataUrlToBlob(dataUrl)),
+          );
+          remote.current.set(r.slug, { repo: r, known });
         }
         for (const slug of gone) {
           await deleteRepo(db, slug);
@@ -171,8 +176,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ library, ready, session, sync, syncError, repo, update, add, remove, reset, replace, signOut }),
-    [library, ready, session, sync, syncError, repo, update, add, remove, reset, replace, signOut],
+    () => ({ library, ready, session, userId, sync, syncError, repo, update, add, remove, reset, replace, signOut }),
+    [library, ready, session, userId, sync, syncError, repo, update, add, remove, reset, replace, signOut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

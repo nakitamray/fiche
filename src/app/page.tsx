@@ -11,7 +11,7 @@ import { Parchment } from "@/components/objects/Paper";
 import { Plate } from "@/components/objects/Plate";
 import type { Repo } from "@/lib/ast";
 import { ratios } from "@/lib/math";
-import { DEFAULT_BRANCH, isDirty, lastTasting, workingTree } from "@/lib/repo";
+import { DEFAULT_BRANCH, isDirty, lastTasting, latestPhoto, workingTree } from "@/lib/repo";
 import { useLibrary } from "@/lib/store";
 
 /** ratios only mean something against real flour; frangipane on day-old croissants reads 600% */
@@ -36,6 +36,7 @@ function Place({ repo, index }: { repo: Repo; index: number }) {
   const last = lastTasting(repo);
   const place = PLACES[index % PLACES.length];
   const dirty = isDirty(repo);
+  const photo = latestPhoto(repo)?.photo;
 
   return (
     <motion.div
@@ -47,7 +48,10 @@ function Place({ repo, index }: { repo: Repo; index: number }) {
       <Link href={`/r/${repo.slug}`} className="group relative block aspect-square w-full">
         <Linen kind={linenFor(repo.head)} className="absolute inset-[4%]" style={{ transform: `rotate(${place.rot}deg)` }} />
         <div className="absolute inset-[11%] transition-transform duration-500 group-hover:-translate-y-1 group-hover:rotate-[-3deg]">
-          <Plate size="100%" rim="terracotta">
+          <Plate size="100%" rim="terracotta" photo={photo} photoAlt={recipe.title}>
+            {photo ? (
+              <span className="mt-[62%] bg-[#fffdf8]/95 px-2.5 py-1 font-serif text-[15px] italic leading-tight shadow-object">{recipe.title}</span>
+            ) : (
             <span className="flex flex-col items-center gap-1.5">
               <span className="font-serif text-[22px] italic leading-[1.02] text-ink">{recipe.title}</span>
               <span className="label text-[9.5px] text-muted">hyd {pct(r.hydration_pct, r.flour_g)}</span>
@@ -59,6 +63,7 @@ function Place({ repo, index }: { repo: Repo; index: number }) {
                 </span>
               )}
             </span>
+            )}
           </Plate>
         </div>
         <AnimatePresence>
