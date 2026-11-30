@@ -6,8 +6,9 @@ the app is a plain next.js project, so vercel builds it with no config file. the
 
 1. go to [vercel.com/new](https://vercel.com/new) and sign in with github
 2. under **import git repository**, pick `fiche` (if it isn't listed, click **adjust github app permissions** and give vercel access to it)
-3. leave the defaults: framework **next.js**, root directory `./`, build command `next build`, install command `npm install`
-4. **don't deploy yet** — open **environment variables** first
+3. vercel notices two apps in the repo (the next.js site and the python worker in `/worker`) and offers to set them up as "services". skip that: click **import single project** on the **app · next.js** row. no `vercel.json` needed
+4. leave the defaults: framework **next.js**, root directory `./`, build command `next build`, install command `npm install`
+5. **don't deploy yet** — open **environment variables** first
 
 ## 2. environment variables
 
